@@ -72,14 +72,29 @@ Pair these LoRAs with **[OffsiteGuru/nemochonk-thinking-router](https://github.c
 
 ## Measured Results (Strix Halo / gfx1151, Halogen `0.27.0`, W4-N16K16 + DFlash2)
 
+### 60-Prompt Quality & Speed Eval (`T=0`, `casual` 15 / `code` 10 / `json` 10 / `math` 10 / `tools` 15)
+
+| Variant | Overall Acc | Casual | Code | JSON | Math | Tools | Total Tokens | Wall Time | Think Skip% |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `base` (`low`) | 60 / 60 (100.0%) | 15/15 | 10/10 | 10/10 | 10/10 | 15/15 | 7,285 | 43.47 s | 0.0% |
+| `base` (`none` hard cutoff) | 54 / 60 (90.0%) | 14/15 | 10/10 | 10/10 | 10/10 | 10/15 | 2,938 | 22.60 s | 100.0% |
+| **`:none` LoRA** | **59 / 60 (98.3%)** | **15/15** | **10/10** | **10/10** | 9/10 | **15/15** | **2,270** | **19.47 s** | **100.0%** |
+| `base` (`minimal`) | 51 / 60 (85.0%) | 14/15 | 10/10 | 10/10 | 10/10 | 7/15 | 4,507 | 30.11 s | 61.7% |
+| **`:minimal` LoRA** | **54 / 60 (90.0%)** | 14/15 | 9/10 | **10/10** | **10/10** | **11/15** | 4,986 | 37.57 s | 60.0% |
+
+- **`:none` LoRA highlight:** `+8.3%` overall accuracy and **`+5/15` on tool calling** (`15/15` vs `10/15`) over stock `none`, using **22.7% fewer tokens** than stock `none` and **68.8% fewer tokens / 2.23× faster wall time** than `low`.
+- **Scope note:** `:none` and `:minimal` were distilled on short/medium prompts (1–2 tools). For large agentic prompts (e.g., 25K+ tokens with 40+ MCP tools), keep Turn 1 on base `low`/`high` and use `:none` for short/direct/auxiliary calls (handled automatically by `nemochonk-thinking-router`).
+
+### Runtime Overhead & Concurrency (W4-N16K16 + DFlash2, Halogen `0.27.0`)
+
 | Check | Result |
 |---|---|
-| Base (`adapter=0`) greedy parity vs stock | **0-ULP bit-identical** |
-| `C=2` concurrent isolation (`base` + `:none`) | **Exact solo match** (`base_exact=True`, `none_exact=True`) |
-| Single-stream DFlash2 code decode (`base` / `:none`) | **`140.0 t/s`** / **`132.9 t/s`** wall (200 tok) |
+| Base (`adapter=0`) greedy parity vs stock | **0-ULP bit-identical** (`0.0 t/s` overhead, ~3 ns early-exit guard) |
+| Matched-batch `C=2` isolation (`base` + `:none`) | **Exact solo parity** (`mixed_base == pure_base`, `mixed_none == pure_none`) |
+| Single-stream DFlash2 code decode (200 tok, `base` / `:none`) | **`140.0 t/s`** / **`132.9 t/s`** wall (~5% overhead) |
 | Live GPU memory (W4-N16K16 + DFlash2 + LoRAs) | **`59.5 GiB`** total (`+9.0 MiB` for both LoRAs) |
 | Auxiliary short-call latency (`:none`, title / memory JSON) | **`200 ms`** / **`386 ms`** (`0` think chars) |
-| Held-out 100-prompt eval (paired with `:auto` router vs fixed `low`) | **95% vs 96% acc**, **15/15 vs 12/15 tools**, **-37.3% non-deep tokens**, **-17.5% wall time** |
+| 100-prompt disjoint held-out eval (with `:auto` router vs fixed `low`, `C=4`) | **95% vs 96% acc**, **15/15 vs 12/15 tools**, **-37.3% non-deep tokens**, **-17.5% wall time** |
 | GPU faults (`dmesg`) | **0** |
 
 ---
