@@ -1,0 +1,5 @@
+# Keep binary weight artifacts on GitHub Releases, not in git history
+*.safetensors
+__pycache__/
+*.pyc
+.DS_Store
